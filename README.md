@@ -6,7 +6,7 @@ Menu-bar app for Mac that **receives** files, links, and text from Android phone
 
 Leave it running. On your phone: Share → Quick Share → pick this Mac. Ferry advertises itself over Bonjour and accepts the transfer over a TCP network connection. The devices need a network path that lets the phone reach the Mac; Bluetooth only helps Ferry notice that a phone is nearby and does not carry the transfer. Cross-network Quick Share transport is not implemented or verified by Ferry.
 
-> **Status:** early beta. Sending is new and experimental. Built and tested on Apple Silicon (macOS 14+). No notarized installer yet — build from source.
+> **Status:** early beta. Sending is new and experimental. Built and tested on Apple Silicon (macOS 14+). Each [release](https://github.com/DoctorKhan/Ferry/releases) has a `Ferry-vX.Y.Z.zip`, but it isn't notarized yet, so on other Macs Gatekeeper blocks it; building from source avoids that.
 
 ## Features
 
@@ -43,6 +43,7 @@ Useful commands:
 | `./run.sh build --install` | Build and install to `/Applications` |
 | `./run.sh build --run` | Build and launch (from `build/` or `/Applications` if you also passed `--install`) |
 | `./run.sh test` | Run the FerryKit unit tests |
+| `just release [patch\|minor\|major]` | Test, build, tag, push, and publish a GitHub release with the app zip attached |
 | `./run.sh protos` | Regenerate Swift from `Protos/` (needs `protoc`) |
 
 ## Usage

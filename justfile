@@ -44,7 +44,6 @@ release *args:
     fi
 
     ./run.sh test
-    ./run.sh build
 
     latest=$(git tag --list 'v[0-9]*' --sort=-version:refname | head -1)
     version=${latest#v}
@@ -57,6 +56,23 @@ release *args:
       patch) patchnum=$((patchnum + 1)) ;;
     esac
     tag="v$major.$minor.$patchnum"
+
+    FERRY_VERSION="${tag#v}" ./run.sh build
+    # ditto keeps the code signature and extended attributes intact, unlike zip.
+    archive="build/Ferry-$tag.zip"
+    rm -f "$archive"
+    ditto -c -k --keepParent build/Ferry.app "$archive"
+
     git tag -a "$tag" -m "Ferry $tag"
     git push origin main --follow-tags
-    gh release create "$tag" --title "Ferry $tag" --generate-notes
+    gh release create "$tag" --title "Ferry $tag" --generate-notes "$archive"
+
+# Build and attach the app zip to an existing release, e.g. just upload-release v0.2.0
+upload-release tag:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    FERRY_VERSION="$(echo {{tag}} | sed 's/^v//')" ./run.sh build
+    archive="build/Ferry-{{tag}}.zip"
+    rm -f "$archive"
+    ditto -c -k --keepParent build/Ferry.app "$archive"
+    gh release upload "{{tag}}" "$archive" --clobber

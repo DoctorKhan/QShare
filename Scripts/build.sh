@@ -20,6 +20,12 @@ APP="build/Ferry.app"
 rm -rf "$APP"
 cp -R "build/DerivedData/Build/Products/Release/Ferry.app" "$APP"
 
+# Release builds stamp the version from the tag, e.g. FERRY_VERSION=0.3.0.
+if [ -n "${FERRY_VERSION:-}" ]; then
+  plutil -replace CFBundleShortVersionString -string "$FERRY_VERSION" "$APP/Contents/Info.plist"
+  plutil -replace CFBundleVersion -string "$(git rev-list --count HEAD)" "$APP/Contents/Info.plist"
+fi
+
 # Sign with a stable identity when one exists so macOS remembers the Local Network and
 # Bluetooth permissions across rebuilds; otherwise fall back to an ad-hoc signature.
 IDENTITY="${CODESIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk 'NR==1 && /\)/ {print $2}')}"
