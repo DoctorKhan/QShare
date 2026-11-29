@@ -1,9 +1,11 @@
+import AppKit
 import QuickShareKit
 import SwiftUI
 
 struct MenuView: View {
     @ObservedObject var model: AppModel
     @State private var showingSettings = false
+    @State private var showingSend = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -26,6 +28,12 @@ struct MenuView: View {
             Divider()
             if showingSettings {
                 SettingsView(model: model)
+            } else if showingSend {
+                SendView(model: model, browser: model.browser)
+                if !model.sender.transfers.isEmpty {
+                    Divider()
+                    transferList
+                }
             } else {
                 transferList
             }
@@ -34,6 +42,13 @@ struct MenuView: View {
         }
         .frame(width: 360)
         .onAppear { model.refreshNotificationStatus() }
+        .onChange(of: showingSend) { _, sending in
+            if sending { model.startBrowsing() } else { model.stopBrowsing() }
+        }
+        .onDisappear {
+            showingSend = false
+            model.stopBrowsing()
+        }
     }
 
     // MARK: - Header
@@ -54,6 +69,17 @@ struct MenuView: View {
             }
             Spacer(minLength: 8)
             Button {
+                showingSettings = false
+                showingSend.toggle()
+            } label: {
+                Image(systemName: showingSend ? "xmark.circle.fill" : "square.and.arrow.up")
+                    .font(.system(size: 14))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .help(showingSend ? "Close" : "Send files to a nearby device")
+            Button {
+                showingSend = false
                 showingSettings.toggle()
             } label: {
                 Image(systemName: showingSettings ? "xmark.circle.fill" : "gearshape")
@@ -105,7 +131,9 @@ struct MenuView: View {
 
     @ViewBuilder
     private var transferList: some View {
-        if model.receiver.transfers.isEmpty {
+        let items = model.menuTransfers
+        let outgoing = model.sender.transfers
+        if items.isEmpty && outgoing.isEmpty {
             VStack(spacing: 8) {
                 Image(systemName: "arrow.down.circle")
                     .font(.system(size: 30, weight: .light))
@@ -123,9 +151,20 @@ struct MenuView: View {
         } else {
             ScrollView {
                 VStack(spacing: 0) {
-                    ForEach(model.receiver.transfers) { transfer in
-                        TransferRow(transfer: transfer, model: model)
-                        if transfer.id != model.receiver.transfers.last?.id {
+                    ForEach(outgoing) { transfer in
+                        OutgoingRow(transfer: transfer)
+                        if transfer.id != outgoing.last?.id || !items.isEmpty {
+                            Divider().padding(.leading, 48)
+                        }
+                    }
+                    ForEach(items) { item in
+                        switch item {
+                        case .live(let transfer):
+                            TransferRow(transfer: transfer, model: model)
+                        case .historic(let record):
+                            HistoryRow(record: record, model: model)
+                        }
+                        if item.id != items.last?.id {
                             Divider().padding(.leading, 48)
                         }
                     }
@@ -143,8 +182,8 @@ struct MenuView: View {
             Button("Open \(model.destination.lastPathComponent)") {
                 NSWorkspace.shared.open(model.destination)
             }
-            if model.receiver.transfers.contains(where: { $0.state.isFinished }) {
-                Button("Clear") { model.receiver.clearFinished() }
+            if model.hasClearableTransfers {
+                Button("Clear") { model.clearHistory() }
             }
             Spacer()
             Button("Quit") { NSApp.terminate(nil) }
@@ -154,6 +193,124 @@ struct MenuView: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
+    }
+}
+
+// MARK: - History row
+
+struct HistoryRow: View {
+    let record: TransferHistoryRecord
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 18))
+                .foregroundStyle(iconColor)
+                .frame(width: 24)
+                .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(record.summary)
+                    .font(.callout.weight(.medium))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                detail
+            }
+            Spacer(minLength: 4)
+            if case .failed = record.outcome, !record.savedPaths.isEmpty {
+                Button {
+                    model.reveal(record)
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .help("Show saved files in Finder")
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if case .completed = record.outcome { model.open(record) }
+        }
+    }
+
+    private var icon: String {
+        switch record.outcome {
+        case .completed:
+            if record.isTextOnly {
+                return record.textKind == .url ? "link" : "text.quote"
+            }
+            return "checkmark.circle.fill"
+        case .failed:
+            return "exclamationmark.triangle.fill"
+        }
+    }
+
+    private var iconColor: Color {
+        switch record.outcome {
+        case .completed: return record.isTextOnly ? .accentColor : .green
+        case .failed: return .orange
+        }
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        switch record.outcome {
+        case .completed:
+            if let text = record.text, record.isTextOnly {
+                Text(text)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+                    .textSelection(.enabled)
+            }
+            Text(completedText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                if record.isTextOnly {
+                    if model.link(in: record) != nil {
+                        Button("Open Link") { model.open(record) }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    Button("Copy") { model.copyText(record) }
+                } else {
+                    Button("Show in Finder") { model.reveal(record) }
+                        .buttonStyle(.borderedProminent)
+                    if record.savedPaths.count == 1 {
+                        Button("Open") { model.open(record) }
+                    }
+                }
+            }
+            .controlSize(.small)
+            .padding(.top, 2)
+
+        case .failed(let reason):
+            Text(failedText(reason))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var completedText: String {
+        var parts = [record.deviceName]
+        if record.totalBytes > 0 {
+            parts.append(ByteCountFormatter.string(fromByteCount: record.totalBytes, countStyle: .file))
+        }
+        if record.isTextOnly { parts.append("copied to clipboard") }
+        parts.append(record.finishedAt.formatted(date: .omitted, time: .shortened))
+        return parts.joined(separator: " · ")
+    }
+
+    private func failedText(_ reason: String) -> String {
+        var text = reason
+        if record.fileCount > 1 {
+            text += ". \(record.savedPaths.count) of \(record.fileCount) files saved"
+        }
+        return text + ". Send again from the phone to retry."
     }
 }
 
@@ -184,7 +341,7 @@ struct TransferRow: View {
         .padding(.vertical, 10)
         .contentShape(Rectangle())
         .onTapGesture {
-            if transfer.state == .completed { model.open(transfer) }
+            if transfer.state == .completed { act { model.open(transfer) } }
         }
     }
 
@@ -280,15 +437,15 @@ struct TransferRow: View {
             HStack(spacing: 8) {
                 if transfer.files.isEmpty {
                     if model.link(in: transfer) != nil {
-                        Button("Open Link") { model.open(transfer) }
+                        Button("Open Link") { act { model.open(transfer) } }
                             .buttonStyle(.borderedProminent)
                     }
-                    Button("Copy") { model.copyText(transfer) }
+                    Button("Copy") { act { model.copyText(transfer) } }
                 } else {
-                    Button("Show in Finder") { model.reveal(transfer) }
+                    Button("Show in Finder") { act { model.reveal(transfer) } }
                         .buttonStyle(.borderedProminent)
                     if transfer.savedFiles.count == 1 {
-                        Button("Open") { model.open(transfer) }
+                        Button("Open") { act { model.open(transfer) } }
                     }
                 }
             }
@@ -326,7 +483,9 @@ struct TransferRow: View {
             .foregroundStyle(.secondary)
             .help("Cancel")
         case .failed where !transfer.savedFiles.isEmpty:
-            iconButton("magnifyingglass", help: "Show saved files in Finder") { model.reveal(transfer) }
+            iconButton("magnifyingglass", help: "Show saved files in Finder") {
+                act { model.reveal(transfer) }
+            }
         default:
             EmptyView()
         }
@@ -339,6 +498,12 @@ struct TransferRow: View {
         .buttonStyle(.plain)
         .foregroundStyle(.secondary)
         .help(help)
+    }
+
+    /// Run a transfer action and close the floating panel if this row is in it.
+    private func act(_ action: () -> Void) {
+        action()
+        model.dismissFromPanel(transfer)
     }
 
     private var sizeSuffix: String {

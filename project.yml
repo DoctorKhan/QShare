@@ -23,7 +23,7 @@ targets:
         CFBundleVersion: "1"
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.utilities
-        NSLocalNetworkUsageDescription: QShare listens on your local network so phones nearby can send files to this Mac.
+        NSLocalNetworkUsageDescription: QShare uses your local network so nearby phones can send files to this Mac, and so it can find phones to send files to.
         NSBonjourServices:
           - _FC9F5ED42C8A._tcp
         NSBluetoothAlwaysUsageDescription: QShare uses Bluetooth to notice when a nearby phone starts sharing, so it shows up faster.

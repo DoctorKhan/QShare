@@ -31,6 +31,6 @@
 		<string>_FC9F5ED42C8A._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>QShare listens on your local network so phones nearby can send files to this Mac.</string>
+	<string>QShare uses your local network so nearby phones can send files to this Mac, and so it can find phones to send files to.</string>
 </dict>
 </plist>

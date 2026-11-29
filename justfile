@@ -6,6 +6,9 @@ default:
 build:
     ./run.sh build
 
+install:
+    ./run.sh build --install --run
+
 test:
     ./run.sh test
 

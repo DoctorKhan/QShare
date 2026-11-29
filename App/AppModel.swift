@@ -40,6 +40,10 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
     }
 
     let receiver: QuickShareReceiver
+    let sender: QuickShareSender
+    let browser: NearbyDeviceBrowser
+    /// Why the last send couldn't start (e.g. a folder was picked).
+    @Published var sendError: String?
     private let defaults = UserDefaults.standard
     private var cancellables: Set<AnyCancellable> = []
     private var transferObservers: [UUID: AnyCancellable] = [:]
@@ -60,7 +64,10 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
     }
     /// Transfers shown in the floating panel: waiting for an answer, in progress, or just finished.
     @Published private(set) var panelTransfers: [IncomingTransfer] = []
+    /// Completed (and partially saved failed) receives, newest first. Survives Clear of the panel and relaunch.
+    @Published private(set) var history: [TransferHistoryRecord] = []
     private lazy var panel = TransferPanelController(model: self)
+    private let historyStore = TransferHistoryStore()
 
     private let endpointID: String
     private var listenPort: UInt16?
@@ -88,13 +95,19 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
         endpointID = configuration.endpointID
         defaults.set(configuration.endpointID, forKey: Key.endpointID)
         receiver = QuickShareReceiver(configuration: configuration)
+        sender = QuickShareSender(identity: .init(deviceName: name, endpointID: configuration.endpointID))
+        browser = NearbyDeviceBrowser(ownEndpointID: configuration.endpointID)
         super.init()
 
         launchAtLogin = SMAppService.mainApp.status == .enabled
         receiver.objectWillChange
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
+        sender.objectWillChange
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
         receiver.onRequest = { [weak self] transfer in self?.handleRequest(transfer) }
+        sender.onFinished = { [weak self] transfer in self?.outgoingFinished(transfer) }
         // Remember the port the first launch got, and keep using it.
         receiver.$status
             .sink { [weak self] status in
@@ -108,6 +121,7 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
     }
 
     func start() {
+        history = historyStore.load()
         setUpNotifications()
         receiver.start()
         // After sleep the old listener and mDNS registration can be stale; rebuild them.
@@ -118,10 +132,32 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
         }
     }
 
+    /// Live transfers plus history rows not already shown as a live transfer.
+    var menuTransfers: [MenuTransferItem] {
+        let liveIDs = Set(receiver.transfers.map(\.id))
+        let live = receiver.transfers.map(MenuTransferItem.live)
+        let historic = history.filter { !liveIDs.contains($0.id) }.map(MenuTransferItem.historic)
+        return live + historic
+    }
+
+    var hasClearableTransfers: Bool {
+        receiver.transfers.contains { $0.state.isFinished } || !history.isEmpty
+            || sender.transfers.contains { $0.state.isFinished }
+    }
+
+    func clearHistory() {
+        receiver.clearFinished()
+        sender.clearFinished()
+        history = []
+        historyStore.save([])
+    }
+
     private func applyConfiguration() {
-        let name = deviceName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = deviceName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = trimmed.isEmpty ? (Host.current().localizedName ?? "Mac") : trimmed
+        sender.identity.deviceName = name
         receiver.update(.init(
-            deviceName: name.isEmpty ? (Host.current().localizedName ?? "Mac") : name,
+            deviceName: name,
             destination: destination, endpointID: endpointID, resumeEnabled: resumeEnabled,
             preferredPort: listenPort ?? UInt16(exactly: defaults.integer(forKey: Key.port))))
     }
@@ -130,10 +166,12 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
 
     var pendingCount: Int { receiver.transfers.filter { $0.state == .awaitingApproval }.count }
     var isReceiving: Bool { receiver.transfers.contains { $0.state == .receiving } }
+    var isSending: Bool { sender.transfers.contains { $0.state == .sending } }
 
     var menuBarSymbol: String {
         if pendingCount > 0 { return "arrow.down.circle.badge.clock" }
         if isReceiving { return "arrow.down.circle.fill" }
+        if isSending { return "arrow.up.circle.fill" }
         if case .unavailable = receiver.status { return "arrow.down.circle.dotted" }
         return "arrow.down.circle"
     }
@@ -176,20 +214,96 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
         trustedDevices.removeAll { $0 == deviceName }
     }
 
-    // MARK: - Transfer actions
+    // MARK: - Sending
 
-    func open(_ transfer: IncomingTransfer) {
-        if transfer.savedFiles.count == 1 {
-            NSWorkspace.shared.open(transfer.savedFiles[0])
-        } else if !transfer.savedFiles.isEmpty {
-            reveal(transfer)
-        } else if let url = link(in: transfer) {
-            NSWorkspace.shared.open(url)
+    /// Look for receivers only while the send view is open; it keeps the network quiet otherwise.
+    func startBrowsing() { browser.start() }
+    func stopBrowsing() { browser.stop() }
+
+    func chooseFilesAndSend(to device: NearbyDevice) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Send"
+        panel.message = "Choose files to send to \(device.name)"
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
+        send(panel.urls, to: device)
+    }
+
+    func send(_ urls: [URL], to device: NearbyDevice) {
+        do {
+            try sender.send(urls, to: device)
+            sendError = nil
+        } catch {
+            sendError = error.localizedDescription
         }
     }
 
+    private func outgoingFinished(_ transfer: OutgoingTransfer) {
+        let id = "send-\(transfer.id.uuidString)"
+        switch transfer.state {
+        case .completed:
+            notify(id: id, title: "Sent \(transfer.summary) to \(transfer.deviceName)", body: "")
+        case .declined:
+            notify(id: id, title: "\(transfer.deviceName) declined \(transfer.summary)", body: "")
+        case .failed(let reason):
+            notify(id: id, title: "Couldn't send \(transfer.summary)", body: reason)
+        case .cancelled(let byReceiver) where byReceiver:
+            notify(id: id, title: "\(transfer.deviceName) cancelled the transfer", body: transfer.summary)
+        default:
+            break
+        }
+    }
+
+    // MARK: - Transfer actions
+
+    func open(_ transfer: IncomingTransfer) {
+        open(savedFiles: transfer.savedFiles, link: link(in: transfer))
+    }
+
+    func open(_ record: TransferHistoryRecord) {
+        open(savedFiles: record.savedFiles, link: link(in: record))
+    }
+
     func reveal(_ transfer: IncomingTransfer) {
-        let existing = transfer.savedFiles.filter { FileManager.default.fileExists(atPath: $0.path) }
+        reveal(savedFiles: transfer.savedFiles)
+    }
+
+    func reveal(_ record: TransferHistoryRecord) {
+        reveal(savedFiles: record.savedFiles)
+    }
+
+    func copyText(_ transfer: IncomingTransfer) {
+        copyText(transfer.text)
+    }
+
+    func copyText(_ record: TransferHistoryRecord) {
+        copyText(record.text)
+    }
+
+    /// A web link carried by a text transfer, if it is one. Only http(s) is ever opened.
+    func link(in transfer: IncomingTransfer) -> URL? {
+        httpURL(text: transfer.text, kind: transfer.textKind)
+    }
+
+    func link(in record: TransferHistoryRecord) -> URL? {
+        httpURL(text: record.text, kind: record.textKind?.textKind)
+    }
+
+    private func open(savedFiles: [URL], link: URL?) {
+        if savedFiles.count == 1 {
+            NSWorkspace.shared.open(savedFiles[0])
+        } else if !savedFiles.isEmpty {
+            reveal(savedFiles: savedFiles)
+        } else if let link {
+            NSWorkspace.shared.open(link)
+        }
+    }
+
+    private func reveal(savedFiles: [URL]) {
+        let existing = savedFiles.filter { FileManager.default.fileExists(atPath: $0.path) }
         if existing.isEmpty {
             NSWorkspace.shared.open(destination)
         } else {
@@ -197,15 +311,14 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
         }
     }
 
-    func copyText(_ transfer: IncomingTransfer) {
-        guard let text = transfer.text else { return }
+    private func copyText(_ text: String?) {
+        guard let text else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
     }
 
-    /// A web link carried by a text transfer, if it is one. Only http(s) is ever opened.
-    func link(in transfer: IncomingTransfer) -> URL? {
-        guard transfer.textKind == .url, let text = transfer.text,
+    private func httpURL(text: String?, kind: TextKind?) -> URL? {
+        guard kind == .url, let text,
               let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)),
               let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https"
         else { return nil }
@@ -261,6 +374,7 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
                 // Text arrives just before completion; give the property a beat to land.
                 DispatchQueue.main.async {
                     self.copyText(transfer)
+                    self.recordHistory(transfer, outcome: .completed)
                     let isLink = self.link(in: transfer) != nil
                     self.notify(
                         id: transfer.id.uuidString,
@@ -269,6 +383,7 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
                         category: isLink ? Action.linkCategory : nil, transfer: transfer)
                 }
             } else {
+                recordHistory(transfer, outcome: .completed)
                 var body = "Saved to \(destination.lastPathComponent)"
                 if transfer.resumedBytes > 0 {
                     let resumed = ByteCountFormatter.string(fromByteCount: transfer.resumedBytes, countStyle: .file)
@@ -279,6 +394,9 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
                        body: body, category: nil, transfer: transfer)
             }
         case .failed(let reason):
+            if !transfer.savedFiles.isEmpty {
+                recordHistory(transfer, outcome: .failed(reason))
+            }
             var body = reason
             let saved = transfer.savedFiles.count
             if transfer.files.count > 1 {
@@ -295,6 +413,16 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
         default:
             break
         }
+    }
+
+    private func recordHistory(_ transfer: IncomingTransfer, outcome: TransferHistoryRecord.Outcome) {
+        let record = TransferHistoryRecord.from(transfer, outcome: outcome)
+        history.removeAll { $0.id == record.id }
+        history.insert(record, at: 0)
+        if history.count > TransferHistoryStore.maxRecords {
+            history = Array(history.prefix(TransferHistoryStore.maxRecords))
+        }
+        historyStore.save(history)
     }
 
     func refreshNotificationStatus() {
@@ -358,12 +486,12 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
                body: body, category: Action.requestCategory, transfer: transfer)
     }
 
-    private func notify(id: String, title: String, body: String, category: String?, transfer: IncomingTransfer) {
+    private func notify(id: String, title: String, body: String, category: String? = nil, transfer: IncomingTransfer? = nil) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         content.sound = .default
-        content.userInfo = ["transfer": transfer.id.uuidString]
+        if let transfer { content.userInfo = ["transfer": transfer.id.uuidString] }
         if let category { content.categoryIdentifier = category }
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }

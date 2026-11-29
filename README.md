@@ -1,10 +1,10 @@
 # QShare
 
-Menu-bar app for Mac that **receives** files, links, and text from Android phones over [Quick Share](https://share.google/) (formerly Nearby Share).
+Menu-bar app for Mac that **receives** files, links, and text from Android phones, and **sends** files back, over [Quick Share](https://share.google/) (formerly Nearby Share).
 
-Leave it running. On your phone: Share → Quick Share → pick this Mac. Both devices need to be on the same Wi‑Fi network.
+Leave it running. On your phone: Share → Quick Share → pick this Mac. QShare advertises itself over Bonjour and accepts the transfer over a TCP network connection. The devices need a network path that lets the phone reach the Mac; Bluetooth only helps QShare notice that a phone is nearby and does not carry the transfer. Cross-network Quick Share transport is not implemented or verified by QShare.
 
-> **Status:** early beta. Receive-only. Built and tested on Apple Silicon (macOS 14+). No notarized installer yet — build from source.
+> **Status:** early beta. Sending is new and experimental. Built and tested on Apple Silicon (macOS 14+). No notarized installer yet — build from source.
 
 ## Features
 
@@ -15,6 +15,7 @@ Leave it running. On your phone: Share → Quick Share → pick this Mac. Both d
 - Saves into Downloads (or a folder you choose); text and links go to the clipboard
 - Optional Bluetooth scan so the Mac shows up faster when a phone opens Quick Share
 - Launch at login
+- Send files to a phone (or another QShare Mac): pick it from the menu, then choose files or drop them on it
 
 ## Requirements
 
@@ -49,10 +50,12 @@ Useful commands:
 3. From Android, share something with Quick Share and choose your Mac. Confirm the PIN if prompted.
 4. Accept the request on the Mac (unless auto-accept is on).
 
+To send: on the phone, set Quick Share visibility to **Everyone** and keep the screen on. In the QShare menu, click the share icon, then click the phone and choose files (or drop files on it). Check the PIN matches, then accept on the phone.
+
 ## Limits
 
-- **Receive only** — this Mac cannot send to phones or other Macs yet
-- **Same Wi‑Fi** — not a substitute for Quick Share over the internet or phone hotspot edge cases
+- **Sending is files only** — no folders, links, or text yet; the phone must be visible to everyone on the same network
+- **Network reachability required** — QShare uses Bonjour discovery and a TCP connection; Bluetooth scanning does not bridge separate networks
 - **Unsigned for Gatekeeper** — a local build is fine for you; strangers downloading a zip will hit macOS quarantine until there is a notarized release
 - Protocol compatibility depends on the Android Quick Share implementation; treat this as best-effort
 

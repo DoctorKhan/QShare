@@ -12,6 +12,9 @@ final class FramedConnection {
     /// Called once when the connection ends, with an error unless we closed it ourselves.
     var onClose: ((Error?) -> Void)?
 
+    /// Treat `.waiting` (e.g. connection refused) as a failure instead of retrying. For outgoing connections.
+    var failWhenWaiting = false
+
     private var closed = false
 
     init(connection: NWConnection) {
@@ -25,6 +28,8 @@ final class FramedConnection {
             case .ready:
                 self.readHeader()
             case .failed(let error):
+                self.finish(error)
+            case .waiting(let error) where self.failWhenWaiting:
                 self.finish(error)
             case .cancelled:
                 self.finish(nil)
