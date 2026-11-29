@@ -6,7 +6,7 @@ import Foundation
 /// atomic rename on the same volume. A file the sender identifies with a stable hash keeps a
 /// stable in-flight name, which is what lets a later attempt continue it.
 struct FileStore {
-    static let partialFolderName = ".qshare-incoming"
+    static let partialFolderName = ".ferry-incoming"
     static let partialLifetime: TimeInterval = 24 * 60 * 60
 
     let destination: URL

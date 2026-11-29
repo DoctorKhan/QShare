@@ -10,7 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct QShareApp: App {
+struct FerryApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
@@ -28,6 +28,6 @@ private struct MenuBarLabel: View {
 
     var body: some View {
         Image(systemName: model.menuBarSymbol)
-            .accessibilityLabel("QShare")
+            .accessibilityLabel("Ferry")
     }
 }

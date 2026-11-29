@@ -7,8 +7,8 @@ usage() {
   cat <<'EOF'
 Usage: ./run.sh <command> [args]
 
-  build [--install] [--run]   Build Release QShare.app (see Scripts/build.sh)
-  test                        Run QuickShareKit tests
+  build [--install] [--run]   Build Release Ferry.app (see Scripts/build.sh)
+  test                        Run FerryKit tests
   protos                      Regenerate Swift from Protos/
   help                        Show this help
 EOF

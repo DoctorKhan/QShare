@@ -1,5 +1,5 @@
 import AppKit
-import QuickShareKit
+import FerryKit
 import SwiftUI
 
 struct MenuView: View {

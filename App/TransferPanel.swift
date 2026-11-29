@@ -1,5 +1,5 @@
 import AppKit
-import QuickShareKit
+import FerryKit
 import SwiftUI
 
 /// A small floating window in the top-right corner that shows incoming requests and

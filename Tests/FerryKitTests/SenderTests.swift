@@ -1,7 +1,7 @@
 import Foundation
 import Network
 import XCTest
-@testable import QuickShareKit
+@testable import FerryKit
 
 /// Drives `QuickShareSender` against the real `InboundConnection` over localhost.
 final class SenderTests: XCTestCase {
@@ -10,7 +10,7 @@ final class SenderTests: XCTestCase {
 
     override func setUpWithError() throws {
         source = FileManager.default.temporaryDirectory
-            .appendingPathComponent("qshare-send-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("ferry-send-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
     }
 

@@ -1,4 +1,4 @@
-import QuickShareKit
+import FerryKit
 import SwiftUI
 import UniformTypeIdentifiers
 

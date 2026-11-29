@@ -2,19 +2,19 @@
 import PackageDescription
 
 let package = Package(
-    name: "QuickShareKit",
+    name: "FerryKit",
     platforms: [.macOS(.v14)],
     products: [
-        .library(name: "QuickShareKit", targets: ["QuickShareKit"]),
+        .library(name: "FerryKit", targets: ["FerryKit"]),
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-protobuf.git", from: "1.28.0"),
     ],
     targets: [
         .target(
-            name: "QuickShareKit",
+            name: "FerryKit",
             dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]
         ),
-        .testTarget(name: "QuickShareKitTests", dependencies: ["QuickShareKit"]),
+        .testTarget(name: "FerryKitTests", dependencies: ["FerryKit"]),
     ]
 )

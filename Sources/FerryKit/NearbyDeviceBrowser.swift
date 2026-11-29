@@ -18,7 +18,7 @@ public struct NearbyDevice: Identifiable, Hashable, @unchecked Sendable {
     public func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
-/// Finds Quick Share receivers (Android phones in receive mode, other QShare Macs) over Bonjour.
+/// Finds Quick Share receivers (Android phones in receive mode, other Ferry Macs) over Bonjour.
 ///
 /// Android only advertises while it can receive: Quick Share visibility must allow this Mac
 /// (usually "Everyone"), and the phone's screen should be on.
@@ -29,8 +29,8 @@ public final class NearbyDeviceBrowser: ObservableObject, @unchecked Sendable {
     /// Set when browsing cannot run, e.g. local network access is denied.
     @Published public private(set) var problem: String?
 
-    private let log = Logger(subsystem: "app.qshare.mac", category: "browser")
-    private let queue = DispatchQueue(label: "qshare.browser")
+    private let log = Logger(subsystem: "app.ferry.mac", category: "browser")
+    private let queue = DispatchQueue(label: "ferry.browser")
     private let ownServiceName: String?
     private var browser: NWBrowser?
 

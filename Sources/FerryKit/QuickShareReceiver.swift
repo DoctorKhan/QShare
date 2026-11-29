@@ -58,8 +58,8 @@ public final class QuickShareReceiver: ObservableObject, @unchecked Sendable {
 
     public private(set) var configuration: Configuration
 
-    private let log = Logger(subsystem: "app.qshare.mac", category: "receiver")
-    private let queue = DispatchQueue(label: "qshare.receiver")
+    private let log = Logger(subsystem: "app.ferry.mac", category: "receiver")
+    private let queue = DispatchQueue(label: "ferry.receiver")
     private var running = false
     private var listener: NWListener?
     private var listenerGeneration = 0

@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import QuickShareKit
+@testable import FerryKit
 
 final class TransferTests: XCTestCase {
     private var host: TestHost!

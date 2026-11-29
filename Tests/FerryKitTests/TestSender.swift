@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 import Network
 import XCTest
-@testable import QuickShareKit
+@testable import FerryKit
 
 struct TestTimeout: Error {}
 
@@ -208,7 +208,7 @@ final class TestHost {
 
     init(resumeEnabled: Bool = true) throws {
         destination = FileManager.default.temporaryDirectory
-            .appendingPathComponent("qshare-test-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("ferry-test-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
         listener = try NWListener(using: .tcp, on: .any)
         let environment = InboundConnection.Environment(destination: destination, resumeEnabled: resumeEnabled)

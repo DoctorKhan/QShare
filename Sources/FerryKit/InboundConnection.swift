@@ -49,7 +49,7 @@ final class InboundConnection {
     /// Called on the connection queue once the connection is gone.
     var onClosed: (() -> Void)?
 
-    private let log = Logger(subsystem: "app.qshare.mac", category: "connection")
+    private let log = Logger(subsystem: "app.ferry.mac", category: "connection")
     private let tag = String(UUID().uuidString.prefix(4))
     private let queue: DispatchQueue
     private let framed: FramedConnection
@@ -88,7 +88,7 @@ final class InboundConnection {
     private var speed: Double = 0
 
     init(connection: NWConnection, environment: Environment) {
-        self.queue = DispatchQueue(label: "qshare.connection")
+        self.queue = DispatchQueue(label: "ferry.connection")
         self.framed = FramedConnection(connection: connection)
         self.environment = environment
         self.store = FileStore(destination: environment.destination)

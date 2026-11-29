@@ -1,13 +1,13 @@
 import Foundation
 import Network
 import XCTest
-@testable import QuickShareKit
+@testable import FerryKit
 
 /// Exercises the real listener (including its Bonjour registration) end to end.
 final class ReceiverTests: XCTestCase {
     func testReceiverAcceptsATransferAndSurvivesRestart() async throws {
         let destination = FileManager.default.temporaryDirectory
-            .appendingPathComponent("qshare-receiver-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("ferry-receiver-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: destination) }
 

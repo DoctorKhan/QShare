@@ -1,6 +1,6 @@
 import AppKit
 import Combine
-import QuickShareKit
+import FerryKit
 import ServiceManagement
 import UserNotifications
 
@@ -23,6 +23,7 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
     private enum Key {
         static let deviceName = "deviceName"
         static let destination = "destinationPath"
+        static let destinationBookmark = "destinationBookmark"
         static let endpointID = "endpointID"
         static let autoAccept = "autoAcceptMode"
         static let trusted = "trustedDevices"
@@ -71,15 +72,26 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
 
     private let endpointID: String
     private var listenPort: UInt16?
+    /// A picked save folder outside Downloads whose sandbox access is open.
+    private var scopedFolder: URL?
 
     override init() {
         let storedName = defaults.string(forKey: Key.deviceName) ?? ""
         let name = storedName.isEmpty ? (Host.current().localizedName ?? "Mac") : storedName
 
-        var folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Downloads")
-        if let path = defaults.string(forKey: Key.destination), FileManager.default.fileExists(atPath: path) {
-            folder = URL(fileURLWithPath: path, isDirectory: true)
+        var folder = SaveFolder.downloads
+        var scoped: URL?
+        if let bookmark = defaults.data(forKey: Key.destinationBookmark),
+           let opened = SaveFolder.open(bookmark: bookmark) {
+            folder = opened.url
+            scoped = opened.url
+            if let refreshed = opened.refreshed { defaults.set(refreshed, forKey: Key.destinationBookmark) }
+        } else if let path = defaults.string(forKey: Key.destination) {
+            // Without a bookmark only folders inside Downloads are reachable from the sandbox.
+            let stored = URL(fileURLWithPath: path, isDirectory: true)
+            if SaveFolder.isInsideDownloads(stored), FileManager.default.fileExists(atPath: path) {
+                folder = stored
+            }
         }
         let resume = defaults.object(forKey: Key.resume) as? Bool ?? true
 
@@ -89,6 +101,7 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
             preferredPort: UInt16(exactly: defaults.integer(forKey: Key.port)))
         deviceName = name
         destination = folder
+        scopedFolder = scoped
         resumeEnabled = resume
         autoAccept = AutoAcceptMode(rawValue: defaults.string(forKey: Key.autoAccept) ?? "") ?? .ask
         trustedDevices = defaults.stringArray(forKey: Key.trusted) ?? []
@@ -186,9 +199,19 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
         panel.directoryURL = destination
         panel.prompt = "Choose"
         NSApp.activate(ignoringOtherApps: true)
-        if panel.runModal() == .OK, let url = panel.url {
-            destination = url
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        if SaveFolder.isInsideDownloads(url) {
+            defaults.removeObject(forKey: Key.destinationBookmark)
+            scopedFolder?.stopAccessingSecurityScopedResource()
+            scopedFolder = nil
+        } else {
+            // Keep access to the folder after the app quits.
+            guard let bookmark = SaveFolder.bookmark(for: url) else { return }
+            defaults.set(bookmark, forKey: Key.destinationBookmark)
+            scopedFolder?.stopAccessingSecurityScopedResource()
+            scopedFolder = url.startAccessingSecurityScopedResource() ? url : nil
         }
+        destination = url
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {
@@ -433,7 +456,7 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
     }
 
     func openNotificationSettings() {
-        let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=app.qshare.mac")!
+        let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=app.ferry.mac")!
         NSWorkspace.shared.open(url)
     }
 
@@ -467,7 +490,7 @@ final class AppModel: NSObject, ObservableObject, UNUserNotificationCenterDelega
             UNNotificationCategory(identifier: Action.linkCategory, actions: [openLink], intentIdentifiers: []),
         ])
         center.requestAuthorization(options: [.alert, .sound]) { [weak self] _, error in
-            if let error { NSLog("QShare notification authorization error: %@", String(describing: error)) }
+            if let error { NSLog("Ferry notification authorization error: %@", String(describing: error)) }
             self?.refreshNotificationStatus()
         }
         NotificationCenter.default.addObserver(

@@ -1,4 +1,4 @@
-# QShare development and GitHub release tasks.
+# Ferry development and GitHub release tasks.
 
 default:
     @just --list
@@ -57,6 +57,6 @@ release *args:
       patch) patchnum=$((patchnum + 1)) ;;
     esac
     tag="v$major.$minor.$patchnum"
-    git tag -a "$tag" -m "QShare $tag"
+    git tag -a "$tag" -m "Ferry $tag"
     git push origin main --follow-tags
-    gh release create "$tag" --title "QShare $tag" --generate-notes
+    gh release create "$tag" --title "Ferry $tag" --generate-notes

@@ -1,7 +1,7 @@
 import Foundation
 import Network
 import XCTest
-@testable import QuickShareKit
+@testable import FerryKit
 
 /// Sends a request to an already-running app. Skipped unless QSHARE_LIVE_PORT is set.
 final class LiveTests: XCTestCase {

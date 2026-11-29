@@ -1,36 +1,53 @@
-name: QShare
+name: Ferry
 options:
-  bundleIdPrefix: app.qshare
+  bundleIdPrefix: app.ferry
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
 packages:
-  QuickShareKit:
+  FerryKit:
     path: .
 targets:
-  QShare:
+  Ferry:
     type: application
     platform: macOS
     sources:
       - App
     dependencies:
-      - package: QuickShareKit
+      - package: FerryKit
+    # App Sandbox, as the Mac App Store requires.
+    entitlements:
+      path: App/Ferry.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        # Bonjour browsing and connecting to receivers
+        com.apple.security.network.client: true
+        # Listening for phones that send to this Mac
+        com.apple.security.network.server: true
+        # Noticing a nearby phone with its Quick Share sheet open
+        com.apple.security.device.bluetooth: true
+        # Default save folder
+        com.apple.security.files.downloads.read-write: true
+        # Files picked or dropped for sending, and a save folder the user picks
+        com.apple.security.files.user-selected.read-write: true
+        # Remembering a picked save folder across launches
+        com.apple.security.files.bookmarks.app-scope: true
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: QShare
+        CFBundleDisplayName: Ferry
         CFBundleShortVersionString: "1.0"
         CFBundleVersion: "1"
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.utilities
-        NSLocalNetworkUsageDescription: QShare uses your local network so nearby phones can send files to this Mac, and so it can find phones to send files to.
+        NSLocalNetworkUsageDescription: Ferry uses your local network so nearby phones can send files to this Mac, and so it can find phones to send files to.
         NSBonjourServices:
           - _FC9F5ED42C8A._tcp
-        NSBluetoothAlwaysUsageDescription: QShare uses Bluetooth to notice when a nearby phone starts sharing, so it shows up faster.
+        NSBluetoothAlwaysUsageDescription: Ferry uses Bluetooth to notice when a nearby phone starts sharing, so it shows up faster.
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.qshare.mac
-        PRODUCT_NAME: QShare
+        PRODUCT_BUNDLE_IDENTIFIER: app.ferry.mac
+        PRODUCT_NAME: Ferry
         SWIFT_VERSION: "5.0"
         ENABLE_HARDENED_RUNTIME: NO
         CODE_SIGNING_ALLOWED: NO

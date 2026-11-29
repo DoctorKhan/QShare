@@ -1,6 +1,6 @@
 .build/
 build/
-QShare.xcodeproj/
+Ferry.xcodeproj/
 .DS_Store
 *.xcuserstate
 *.xcuserdatad

@@ -16,7 +16,7 @@ struct SettingsView: View {
                 HStack {
                     Image(systemName: "folder")
                         .foregroundStyle(.secondary)
-                    Text(model.destination.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                    Text(SaveFolder.displayPath(model.destination))
                         .lineLimit(1)
                         .truncationMode(.head)
                     Spacer()

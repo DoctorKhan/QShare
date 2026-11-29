@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>QShare</string>
+	<string>Ferry</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -25,12 +25,12 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>QShare uses Bluetooth to notice when a nearby phone starts sharing, so it shows up faster.</string>
+	<string>Ferry uses Bluetooth to notice when a nearby phone starts sharing, so it shows up faster.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_FC9F5ED42C8A._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>QShare uses your local network so nearby phones can send files to this Mac, and so it can find phones to send files to.</string>
+	<string>Ferry uses your local network so nearby phones can send files to this Mac, and so it can find phones to send files to.</string>
 </dict>
 </plist>

@@ -1,11 +1,11 @@
-QShare
+Ferry
 Copyright 2026 Reswanul Khan (Rez Khan)
 
 This product includes software developed at Google LLC, used under the
 Apache License, Version 2.0:
 
   Nearby Share / Quick Share protocol buffer definitions in Protos/
-  (and the generated Swift sources under Sources/QuickShareKit/Generated/)
+  (and the generated Swift sources under Sources/FerryKit/Generated/)
 
 This product depends on:
 

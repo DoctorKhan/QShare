@@ -42,9 +42,9 @@ final class OutboundConnection {
     /// Called on the main queue after the transfer's state changed.
     var onTransferChanged: ((OutgoingTransfer) -> Void)?
 
-    private let log = Logger(subsystem: "app.qshare.mac", category: "outbound")
+    private let log = Logger(subsystem: "app.ferry.mac", category: "outbound")
     private let tag = String(UUID().uuidString.prefix(4))
-    private let queue = DispatchQueue(label: "qshare.outbound")
+    private let queue = DispatchQueue(label: "ferry.outbound")
     private let framed: FramedConnection
     private let identity: Identity
     private let transfer: OutgoingTransfer

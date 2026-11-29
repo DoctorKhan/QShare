@@ -1,5 +1,5 @@
 import Foundation
-import QuickShareKit
+import FerryKit
 
 /// One row in the menu bar transfer list: an in-flight/session transfer or a persisted history entry.
 enum MenuTransferItem: Identifiable {
@@ -98,7 +98,7 @@ final class TransferHistoryStore {
         } else {
             let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
                 ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-            let dir = root.appendingPathComponent("QShare", isDirectory: true)
+            let dir = root.appendingPathComponent("Ferry", isDirectory: true)
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             self.fileURL = dir.appendingPathComponent("transfer-history.json")
         }

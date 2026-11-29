@@ -8,7 +8,7 @@ final class NearbySenderScanner: NSObject, CBCentralManagerDelegate {
     private static let serviceUUID = CBUUID(string: "FE2C")
     private static let beaconPrefix: [UInt8] = [0xFC, 0x12, 0x8E]
 
-    private let queue = DispatchQueue(label: "qshare.bluetooth")
+    private let queue = DispatchQueue(label: "ferry.bluetooth")
     private let onSenderNearby: () -> Void
     private var central: CBCentralManager?
     private var lastReport = Date.distantPast

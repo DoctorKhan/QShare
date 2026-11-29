@@ -24,7 +24,7 @@ public final class QuickShareSender: ObservableObject, @unchecked Sendable {
 
     public var identity: Identity
 
-    private let queue = DispatchQueue(label: "qshare.sender")
+    private let queue = DispatchQueue(label: "ferry.sender")
     private var connections: [UUID: OutboundConnection] = [:]
     private var activity: NSObjectProtocol?
 
@@ -42,7 +42,17 @@ public final class QuickShareSender: ObservableObject, @unchecked Sendable {
     @discardableResult
     func send(_ urls: [URL], deviceName: String, deviceType: DeviceType, endpoint: NWEndpoint) throws -> OutgoingTransfer {
         guard !urls.isEmpty else { throw QSError.io("Choose at least one file to send.") }
-        let files = try urls.map(OutgoingFile.init(url:))
+        // Under the App Sandbox, picked and dropped files are security-scoped. Hold access
+        // open until the connection is gone; it's a no-op for URLs that aren't scoped.
+        let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
+        let release = { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
+        let files: [OutgoingFile]
+        do {
+            files = try urls.map(OutgoingFile.init(url:))
+        } catch {
+            release()
+            throw error
+        }
         let transfer = OutgoingTransfer(deviceName: deviceName, deviceType: deviceType, files: files)
         let connection = OutboundConnection(
             endpoint: endpoint,
@@ -50,6 +60,7 @@ public final class QuickShareSender: ObservableObject, @unchecked Sendable {
             transfer: transfer)
         let id = transfer.id
         connection.onClosed = { [weak self] in
+            release()
             self?.queue.async { self?.connections[id] = nil }
         }
         connection.onTransferChanged = { [weak self] transfer in
